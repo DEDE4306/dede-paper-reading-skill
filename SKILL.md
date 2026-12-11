@@ -24,7 +24,8 @@ argument-hint: "zotero-item-key | paper-title | arxiv-id | pdf-path"
 - **PAPER_DIR** — 外链 PDF 落地目录，默认 `papers/`
 - **MAX_PAGES_PER_PART** — 单个 part 允许读取的最大页数，默认 12；超出分批读
 - **PAGE_OVERLAP** — 相邻 part 读取重叠页数，默认 1（防止跨页段落被截断）
-- **FORMULA_MODE** — `english-quote`（默认）：公式需要有中文解释，并给出页码定位和位置索引；`image`：额外导出公式页 PNG 供视觉核对
+- **FORMULA_MODE** — `locator`（唯一模式）：公式只写「公式（式 (N)，p.X）」定位 + 中文解释，不抄英文原文长句
+- **NOTE_BUDGET** — 笔记总行数上限，默认 350 行（各 Part 预算见 `references/style-guide.md`）
 
 ## Part 划分
 
@@ -49,11 +50,11 @@ zotero-cli path ITEM_KEY                                      # PDF 本地路径
 zotero-cli outline ITEM_KEY                                   # PDF 目录（可能为空）
 zotero-cli read ITEM_KEY --start-page 3 --end-page 7          # 读正文
 zotero-cli read ITEM_KEY --find "3. Method" --context 5        # 定位文本所在页
-zotero-cli read ITEM_KEY --start-page 5 --end-page 5 --format image --out <dir>  # 导出公式/图页 PNG
-zotero-cli annotations list --item-key ITEM_KEY                # 用户自己的高亮
-zotero-cli notes list --item-key ITEM_KEY                      # 已有笔记
-zotero-cli related ITEM_KEY                                    # 引用关系
 ```
+
+> **不读图像、不看 Zotero 已有批注**。
+> 不导出公式页 PNG、不调用视觉核对；也不去翻用户在 Zotero 里已有的高亮与笔记 ——
+> 本 skill 的产物是从原文独立读出来的笔记，不是对已有批注的复述。
 
 ## Workflow
 
@@ -64,7 +65,8 @@ zotero-cli related ITEM_KEY                                    # 引用关系
 - **Zotero item key**（如 `YYJQXVSN`）→ 直接用
 - **标题 / 关键词** → `zotero-cli search`，列出候选让用户确认（多结果时不要擅自选）
 - **arXiv ID / URL** → 先 `zotero-cli add` 进库或直接下 PDF 到 `PAPER_DIR`
-- **本地 PDF 路径** → 跳过 Zotero，直接用 `Read` 读 PDF
+- **本地 PDF 路径** → 跳过 Zotero，用 `python scripts/extract_text.py "<path>"` 取文本，
+  表格走 `scripts/extract_tables.py`（**不读图像**）
 
 定位到之后，取元数据与 PDF 路径：
 
@@ -73,9 +75,10 @@ zotero-cli get metadata ITEM_KEY
 zotero-cli path ITEM_KEY
 ```
 
-**优先采信用户已有的资产**（避免重复劳动、避免与用户判断冲突）：
-`zotero-cli annotations list --item-key ITEM_KEY` 和 `zotero-cli notes list --item-key ITEM_KEY`
-里的高亮与批注是用户自己标出来的重点，权重高于模型的均匀摘要。
+**venue 与年份必须核实后再写**（不能凭印象）：
+Zotero 元数据里的 `date` / `publicationTitle` 只是第一手线索，还要用论文自身交叉验证 ——
+读 References 页里最新被引的会议年份（若论文引用了 CVPR 2025 的工作，它就不可能是 CVPR 2024），
+或读首页/页脚的版权行。两处对不上时以论文正文为准并在笔记里标 `[?]`。
 
 ### Step 2: 建立页码地图
 
@@ -111,9 +114,16 @@ Related Works 章节**实际讨论过**的只是其中一部分（可能 10 篇�
 对 page map 中的每个 part：
 
 1. **文本流**：`zotero-cli read ITEM_KEY --start-page S --end-page E`（取 `E-S+1 <= MAX_PAGES_PER_PART`）
-2. **视觉核对**：架构图 / 公式 / 表格用 `Read` 工具直接读 PDF 对应页
-3. **公式页导出**：`zotero-cli read ITEM_KEY --start-page P --end-page P --format image --out <dir>`，
-   再 `Read` 该 PNG。PDF 文本层里的公式通常是坏的，**不要把抽取出的乱码 LaTeX 写进笔记**
+2. **表格**：PDF 文本层里的表格是打散的（列错乱、表头重复），**不要靠纯文本猜列**。
+   用结构化抽取：
+
+   ```bash
+   python scripts/extract_tables.py "<PDF路径>" --pages 5-7 --out /tmp/tables.txt
+   ```
+
+   输出是 `cell | cell | cell` 一行一行的，直接读它取数值。
+3. **图表**：架构图、定性结果图**不读**。笔记是文字稿，只用正文里作者对图的描述
+   （"Fig.8 显示 head 区域被激活"）来代替图本身。
 
 读的时候顺手记下：模块名、符号、超参数值、指标定义、baseline 名称。
 
@@ -134,6 +144,7 @@ Related Works 章节**实际讨论过**的只是其中一部分（可能 10 篇�
 ### Step 5: 合并落盘
 
 输出到 `NOTE_DIR/<slug>.md`，slug 约定：`<第一作者姓>_<年份>_<标题前两个实词>`，如 `wu_2024_macos`。
+**年份取 Step 1 核实过的 venue 年份**，不要用记忆里的年份。
 
 文件整体骨架：
 
@@ -144,7 +155,7 @@ Related Works 章节**实际讨论过**的只是其中一部分（可能 10 篇�
 
 <一句话核心贡献>
 
-## 解决问题
+## 简介
 ...
 ## 方法
 ...
@@ -155,6 +166,10 @@ Related Works 章节**实际讨论过**的只是其中一部分（可能 10 篇�
 ```
 
 各 part 的标题与内部结构**严格按对应模板**，不要自创层级。
+
+**写完必须过一遍长度闸**（见 `references/style-guide.md` 第三节「长度控制」）：
+总行数 ≤ `NOTE_BUDGET`（350 行），超了先砍英文原文引用与次要背景，再砍 Related Works 的展开，
+最后才动公式定位与你的批注。
 
 ### Step 6: 写回 Zotero（可选）
 
@@ -170,14 +185,23 @@ zotero-cli notes create --item-key ITEM_KEY --text - < <note.md>
 ## Key Rules
 
 1. **先读原文再写**。每个 part 必须对应到实际读过的页码，不允许跨 part 凭印象写。
-2. **公式给原文英文句**。格式 `公式："<原文英文句>"` + 中文解释。不写 PDF 抽取出的乱码 LaTeX。
-3. **超参必须是具体数值**。论文没给就写「论文未给出」，不许用"合适的超参数"这类空话。
-4. **前人工作要点名**。"已有方法"不合格，要写清楚是谁、什么方法、缺陷是什么。
-5. **指标写全称 + 含义**。例如 `J&F` 要写清是 J 与 F 的平均值。
-6. **区分论文声称与你的判断**。你自己的批注统一用 `> 💡 批注：` 单独起行，不混进正文。
-7. **不确定就标 `[?]`**。不编造。引用数字、公式编号、作者名一律回到原文核对。
-8. **笔记不写逐句翻译**。笔记是"概念化的"：用类比锚定 + 机制 + 公式，而不是复述原文段落。
-9. **单篇笔记不塞 Related Work 清单**。文献清单属于独立的综述流程（用 `research-lit`）。
-10. **Related Works 要给完整题目 + 一句话方法解释**。题目照抄 References 页，不许缩写；
+2. **公式只定位，不抄原文**。格式 `公式（式 (N)，p.X）：` + 一句中文解释就够。
+   页码 + 公式号能定位到原文，就不需要再复制一段英文原句（英文长句是笔记变长的头号原因）。
+   绝不写 PDF 抽取出的乱码 LaTeX。
+3. **笔记有长度上限**。默认 350 行（各 Part 预算见 style-guide）。**宁短勿全**：
+   一条信息只出现一次，次要细节能删就删。删不动就说明该砍的是展开而不是结论。
+4. **venue 与年份必须核实**。Zotero 元数据 + 论文自身（首页版权行 / References 里最新的会议年份）两处交叉，
+   对不上就标 `[?]`。凭印象写年份是硬伤。
+5. **超参必须是具体数值**。论文没给就写「论文未给出」，不许用"合适的超参数"这类空话。
+6. **前人工作要点名**。"已有方法"不合格，要写清楚是谁、什么方法、缺陷是什么。
+7. **指标写全称 + 含义**。例如 `J&F` 要写清是 J 与 F 的平均值。
+8. **区分论文声称与你的判断**。你自己的批注统一用 `> 💡 批注：` 单独起行，不混进正文。
+9. **不确定就标 `[?]`**。不编造。引用数字、公式编号、作者名一律回到原文核对。
+10. **笔记不写逐句翻译**。笔记是"概念化的"：用类比锚定 + 机制 + 公式，而不是复述原文段落。
+11. **不读图像、不碰已有批注**。不导出 PNG、不做视觉核对、不复述用户在 Zotero 里的高亮与笔记。
+12. **单篇笔记不塞 Related Work 清单**。文献清单属于独立的综述流程（用 `research-lit`）。
+13. **Related Works 要给完整题目 + 一句话方法解释**。题目照抄 References 页，不许缩写；
     方法解释要说核心机制，不许复述标题。取不到摘要就标 `[?]`，不许凭标题编。
+14. **Markdown 里的 LaTeX**：行内公式用 `$...$`；**成段显示的公式必须用 `$$` 包起来、且 `$$` 单独占一行**，
+    否则 README / 笔记在 GitHub 上不渲染。
 
