@@ -1,0 +1,24 @@
+{
+  "permissions": {
+    "allow": [
+      "Read(//c/Users/cmj/.claude/skills/**)",
+      "Bash(find ~/.claude/plugins/marketplaces -iname \"*zotero*\" -o -iname \"*obsidian*\" 2>/dev/null | head; echo \"--- marketplace skills ---\"; ls ~/.claude/plugins/marketplaces/claude-plugins-official/ 2>/dev/null; echo \"--- any zotero in skills ---\"; ls ~/.claude/skills/shared-references/ 2>/dev/null; grep -rl \"zotero\" ~/.claude/skills/ --include=*.md 2>/dev/null | head -20)",
+      "Read(//c/Users/cmj/.claude/plugins/marketplaces/**)",
+      "Read(//c/Users/cmj/.claude/plugins/marketplaces/claude-plugins-official/**)",
+      "Bash(uv tool *)",
+      "Read(//c/Users/cmj/.local/bin/**)",
+      "Bash(zotero-mcp-server --help)",
+      "Bash(tasklist)",
+      "Bash(curl -s -m 5 \"http://localhost:23119/connector/ping\")",
+      "Bash(zotero-mcp-server serve *)",
+      "Bash(zotero-mcp-server setup-info *)",
+      "Bash(zotero-cli --help)",
+      "Bash(zotero-mcp-server authorize-local *)",
+      "Bash(zotero-cli config *)",
+      "Bash(zotero-cli library *)",
+      "Bash(zotero-cli get *)",
+      "Bash(claude mcp *)",
+      "Bash(zotero-mcp-server install-skill *)"
+    ]
+  }
+}
