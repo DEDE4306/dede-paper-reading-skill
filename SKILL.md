@@ -20,8 +20,9 @@ argument-hint: "zotero-item-key | paper-title | arxiv-id | pdf-path"
 
 ## Constants
 
-- **NOTE_DIR** — 笔记输出目录，默认 `notes/`（当前项目下）
-- **PAPER_DIR** — 外链 PDF 落地目录，默认 `papers/`
+- **NOTE_DIR** — 笔记输出目录，默认 `notes/`。**这是相对路径，按 agent 当前工作目录（cwd）解析**——
+  落盘前先确认一次 cwd 与最终绝对路径（例如 `pwd`），不要凭感觉假定写在哪个仓库里
+- **PAPER_DIR** — 外链 PDF 落地目录，默认 `papers/`（同样相对 cwd）
 - **MAX_PAGES_PER_PART** — 单个 part 允许读取的最大页数，默认 12；超出分批读
 - **PAGE_OVERLAP** — 相邻 part 读取重叠页数，默认 1（防止跨页段落被截断）
 - **FORMULA_MODE** — `locator`（唯一模式）：公式只写「公式（式 (N)，p.X）」定位 + 中文解释，不抄英文原文长句
@@ -56,6 +57,21 @@ zotero-cli read ITEM_KEY --find "3. Method" --context 5        # 定位文本所
 > 不导出公式页 PNG、不调用视觉核对；也不去翻用户在 Zotero 里已有的高亮与笔记 ——
 > 本 skill 的产物是从原文独立读出来的笔记，不是对已有批注的复述。
 
+### 工具适配（不同 Agent 能力不同，按可用性降级）
+
+上面的速查表默认按"有 shell + zotero-cli"写的。换个 Agent 就按下面这张表换实现，语义保持一致：
+
+| 可用能力 | 用什么 | 对应速查表里的 |
+|---|---|---|
+| Zotero MCP | `zotero_search_items` / `zotero_get_item_metadata` / `zotero_get_item_fulltext` / `zotero_read_pdf_pages` / `zotero_get_pdf_outline` | 全部命令 |
+| 只有 shell | `zotero-cli ...` | 全部命令 |
+| 只有网络 | arXiv（abs / PDF）、Semantic Scholar / Crossref API | `search` / `read` / `get metadata` |
+| 只有文件系统 | `scripts/extract_text.py`、`scripts/extract_tables.py` | `read` / 表格抽取 |
+
+- **PDF 读取一律走文本 + 结构化表格**，任何情况下都不导出图片、不做视觉核对。
+- 只有网络时，venue 与年份**必须另行核实**（论文首页 / 引用信息页），不要凭记忆写。
+- 无论用哪条路径，落盘位置都是 `NOTE_DIR`（默认 `notes/`，相对当前工作目录）。
+
 ## Workflow
 
 ### Step 1: 定位论文
@@ -65,7 +81,7 @@ zotero-cli read ITEM_KEY --find "3. Method" --context 5        # 定位文本所
 - **Zotero item key**（如 `YYJQXVSN`）→ 直接用
 - **标题 / 关键词** → `zotero-cli search`，列出候选让用户确认（多结果时不要擅自选）
 - **arXiv ID / URL** → 先 `zotero-cli add` 进库或直接下 PDF 到 `PAPER_DIR`
-- **本地 PDF 路径** → 跳过 Zotero，用 `python scripts/extract_text.py "<path>"` 取文本，
+- **本地 PDF 路径** → 跳过 Zotero，用 `uv run --with pymupdf python scripts/extract_text.py "<path>"` 取文本，
   表格走 `scripts/extract_tables.py`（**不读图像**）
 
 定位到之后，取元数据与 PDF 路径：
@@ -118,8 +134,10 @@ Related Works 章节**实际讨论过**的只是其中一部分（可能 10 篇�
    用结构化抽取：
 
    ```bash
-   python scripts/extract_tables.py "<PDF路径>" --pages 5-7 --out /tmp/tables.txt
+   uv run --with pymupdf python scripts/extract_tables.py "<PDF路径>" --pages 5-7 --out tables.txt
    ```
+
+   （`uv run --with pymupdf` 是为了保证有 PyMuPDF；本机 python 若已 `pip install pymupdf` 可直接 `python` 调用。）
 
    输出是 `cell | cell | cell` 一行一行的，直接读它取数值。
 3. **图表**：架构图、定性结果图**不读**。笔记是文字稿，只用正文里作者对图的描述
