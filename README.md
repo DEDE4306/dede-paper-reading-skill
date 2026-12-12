@@ -1,8 +1,6 @@
 # 📖 DEDE Paper Reading Skill
 
-> 把一篇论文读成一份**可直接复用的中文笔记** —— 不是通用摘要，而是"以后要复现 / 引用 / 对比这个工作时能直接翻笔记"。
-
-论文来源以 **Zotero** 为主（Zotero MCP / `zotero-cli`），也支持 arXiv ID 与本地 PDF。主要用于深度学习类论文。
+主要用于 **Zotero** （Zotero MCP / `zotero-cli`），也支持 arXiv ID 与本地 PDF。主要用于深度学习类论文。
 
 - 📦 一个 `SKILL.md` + 4 份 Part 模板，**不绑定任何 Agent 框架**
 - 🔌 Claude Code、Cursor、OpenCode、Cline、Deepseek Harness 等任何支持 Agent Skills / MCP / Shell 的 Agent 都能用
@@ -18,18 +16,18 @@
 # Zotero 命令行工具（含 PyMuPDF，用于 PDF outline 与表格结构化抽取）
 uv tool install --upgrade 'zotero-mcp-server[pdf]'
 
-# 表格/正文脚本需要 PyMuPDF；没有就临时拉一个
+# 表格/正文脚本需要 PyMuPDF
 uv run --with pymupdf python scripts/extract_text.py --help
 ```
 
 Zotero 桌面端需处于运行状态（本地 API 端口 23119）。
 
-### 2. 装到你的 Agent
+### 2. Agent 安装
 
 本仓库遵循 **Agent Skills 约定**：`SKILL.md` 带 YAML frontmatter（`name` / `description`），
-`references/` 是按需加载的知识库，`scripts/` 是纯文本 PDF 工具。**任何支持这一约定的 Agent 都能直接用**。
+`references/` 是按需加载的知识库，`scripts/` 是纯文本 PDF 工具。**任何支持这一约定的 Agent 都能直接使用**。
 
-把下面三个位置拷进你的 Agent 的 skills 目录即可（目录名 = frontmatter 里的 `name`）：
+把下面三个位置拷进 Agent 的 skills 目录即可（目录名 = frontmatter 里的 `name`）：
 
 | Agent / Harness | 安装位置 |
 |---|---|
@@ -39,7 +37,7 @@ Zotero 桌面端需处于运行状态（本地 API 端口 23119）。
 | 其他 Agent | 任意目录，把它挂进 Agent 的 skill / 规则加载路径即可 |
 
 > **如果你的 Agent 没有 "skills 目录" 这个概念**（不认 `SKILL.md` frontmatter）：
-> 同样能用 —— 把 `SKILL.md` 当作系统提示 / 规则文件喂给它，把 `references/` 放在它能 `Read` 的目录里，
+> 把 `SKILL.md` 当作系统提示 / 规则文件喂给它，把 `references/` 放在它能 `Read` 的目录里，
 > 让它按需读取。`SKILL.md` 本身就是一份完整的流程说明书，不依赖任何框架特性。
 
 ### 3. 接上 Zotero（任选其一）
@@ -69,7 +67,7 @@ zotero-cli get metadata ITEM_KEY
 zotero-cli read ITEM_KEY --start-page 3 --end-page 7
 ```
 
-**C. 都不需要** —— 直接给 arXiv ID 或本地 PDF，Agent 走 `scripts/` 读正文即可（不走 Zotero）。
+**C. 都不需要** —— 直接给出 arXiv ID 或本地 PDF。
 
 ---
 
@@ -87,7 +85,7 @@ zotero-cli read ITEM_KEY --start-page 3 --end-page 7
 **直接使用自然语言触发**：
 
 ```
-用 dede-paper-reading skill 读一下 Zotero 里的 SMAUQLBB
+用 dede-paper-reading-skill 读一下 Zotero 里的 SMAUQLBB
 帮我把这篇论文按你的笔记模板整理成中文笔记：<arxiv id>
 ```
 
